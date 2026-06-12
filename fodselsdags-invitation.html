@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="da">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>Du er inviteret</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Fraunces:ital,wght@1,400;1,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html, body { height:100%; overflow:hidden; }
+  body {
+    font-family:'Inter', -apple-system, sans-serif;
+    color:#fff6e8;
+    background: linear-gradient(180deg, #150a26 0%, #29113e 36%, #5e2244 64%, #9c4a3e 85%, #bd6a48 100%);
+    display:flex; align-items:center; justify-content:center; position:relative;
+  }
+
+  /* ---------- scene ---------- */
+  #sun {
+    position:fixed; left:50%; bottom:-22vmin; transform:translateX(-50%);
+    width:84vmin; height:84vmin; border-radius:50%; pointer-events:none;
+    background: radial-gradient(circle, rgba(255,200,120,.4) 0%, rgba(255,160,80,.15) 45%, transparent 70%);
+  }
+  #trees { position:fixed; left:0; right:0; bottom:0; width:100%; height:18vh; pointer-events:none; opacity:.9; }
+  #vignette {
+    position:fixed; inset:0; pointer-events:none; z-index:3;
+    background: radial-gradient(ellipse at 50% 42%, transparent 52%, rgba(10,4,18,.55) 100%);
+  }
+  #grain {
+    position:fixed; inset:0; pointer-events:none; z-index:4; opacity:.055;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+  }
+  .fly {
+    position:fixed; width:5px; height:5px; border-radius:50%; pointer-events:none; z-index:2;
+    background:#ffd98a; box-shadow:0 0 8px 2px rgba(255,217,138,.4);
+    animation: floaty 9s ease-in-out infinite alternate, glowy 3.4s ease-in-out infinite;
+  }
+  @keyframes floaty { from{ transform:translate(0,0);} to{ transform:translate(34px,-60px);} }
+  @keyframes glowy { 0%,100%{opacity:.15} 50%{opacity:.9} }
+
+  canvas#confetti { position:fixed; inset:0; pointer-events:none; z-index:50; }
+
+  #mute {
+    position:fixed; top:16px; right:16px; z-index:60; display:none;
+    font:600 12px 'Inter',sans-serif; letter-spacing:.12em; text-transform:uppercase;
+    color:#f6c66b; background:rgba(20,8,30,.45); border:1.5px solid rgba(246,198,107,.55);
+    border-radius:999px; padding:9px 16px; cursor:pointer; backdrop-filter:blur(6px);
+  }
+
+  /* ---------- intro / spillet ---------- */
+  #intro {
+    position:relative; z-index:10; text-align:center; user-select:none;
+    transition: opacity .55s ease, transform .55s cubic-bezier(.6,-.3,.7,1);
+    padding:0 22px; width:100%;
+  }
+  #intro.gone { opacity:0; transform:scale(2.2); pointer-events:none; }
+
+  #tagline {
+    font-family:'Fraunces',serif; font-style:italic; font-size:clamp(16px,4.6vw,22px);
+    color:#ffd98a; margin-bottom:20px; opacity:.95;
+  }
+
+  #drumZone {
+    position:relative; width:min(82vw,360px); aspect-ratio:1;
+    margin:0 auto; cursor:pointer;
+    display:flex; align-items:center; justify-content:center;
+  }
+  /* roterende cirkeltekst */
+  #orbit { position:absolute; inset:0; animation: spin 36s linear infinite; }
+  @keyframes spin { to { transform:rotate(360deg); } }
+  #orbit text {
+    font-family:'Inter',sans-serif; font-weight:400; font-size:14.5px;
+    letter-spacing:.32em; fill:#f6c66b; opacity:.5; text-transform:uppercase;
+  }
+  #beatRing {
+    position:absolute; inset:7%; border-radius:50%;
+    border:3px solid rgba(246,198,107,.85); opacity:0; pointer-events:none;
+  }
+  #beatRing.flash { animation: ringflash .55s ease-out; }
+  @keyframes ringflash {
+    0% { opacity:.9; transform:scale(.95); }
+    100% { opacity:0; transform:scale(1.18); }
+  }
+
+  #drumSvg {
+    width:56%; display:block;
+    animation: sway 3.2s ease-in-out infinite;
+    filter: drop-shadow(0 14px 34px rgba(0,0,0,.45));
+    transition: filter .12s ease;
+  }
+  @keyframes sway { 0%,100%{ transform:rotate(-.5deg);} 50%{ transform:rotate(.5deg);} }
+  #drumZone.hit #drumSvg { filter: drop-shadow(0 0 38px rgba(255,210,120,.95)) brightness(1.22); animation:none; transform:scale(1.05); }
+  #drumZone.miss #drumSvg { animation: wobble .4s ease; }
+  @keyframes wobble { 0%{transform:rotate(0)} 25%{transform:rotate(-5deg)} 60%{transform:rotate(4deg)} 100%{transform:rotate(0)} }
+
+  #instruktion { margin-top:20px; font-size:clamp(13px,3.6vw,16px); color:#ffe9c4; line-height:1.55; min-height:3em; }
+  #instruktion .start { letter-spacing:.32em; text-transform:uppercase; font-size:clamp(12px,3.2vw,14px); color:#f6c66b; animation: blink 2.1s ease-in-out infinite; }
+  @keyframes blink { 0%,100%{opacity:.95} 50%{opacity:.35} }
+
+  #dots { display:none; justify-content:center; gap:14px; margin-top:16px; }
+  #dots span {
+    width:15px; height:15px; border-radius:50%;
+    border:2px solid rgba(246,198,107,.6);
+    transition: all .25s cubic-bezier(.3,1.6,.4,1);
+  }
+  #dots span.lit {
+    background:linear-gradient(135deg,#ffd98a,#f08c3a); border-color:#ffd98a;
+    box-shadow:0 0 14px rgba(255,200,110,.8); transform:scale(1.25);
+  }
+  #gameMsg { margin-top:12px; font-weight:600; font-size:clamp(13px,3.6vw,16px); color:#ffd98a; min-height:1.5em; }
+
+  /* ---------- invitationen (plakat) ---------- */
+  #invite {
+    position:absolute; inset:0; z-index:20; display:none;
+    overflow-y:auto; -webkit-overflow-scrolling:touch;
+  }
+  #invite.show { display:flex; }
+  #invite .inner {
+    margin:auto; display:flex; flex-direction:column;
+    align-items:center; text-align:center;
+    padding:34px 22px 44px; max-width:520px; width:100%;
+  }
+  .line { opacity:0; transform:translateY(26px); animation: rise .7s cubic-bezier(.2,.9,.3,1.2) forwards; }
+  @keyframes rise { to { opacity:1; transform:translateY(0); } }
+
+  .kicker {
+    display:flex; align-items:center; gap:14px; width:100%; justify-content:center;
+    font-size:clamp(11px,3vw,13px); letter-spacing:.45em; text-transform:uppercase; color:#f6c66b;
+    margin-bottom:4px; white-space:nowrap;
+  }
+  .kicker::before, .kicker::after {
+    content:''; height:1px; flex:1; max-width:90px;
+    background:linear-gradient(90deg, transparent, rgba(246,198,107,.7));
+  }
+  .kicker::after { background:linear-gradient(90deg, rgba(246,198,107,.7), transparent); }
+
+  /* hero: kæmpe 37 */
+  .hero { position:relative; line-height:1; margin-bottom:8px; }
+  .hero .over {
+    font-family:'Archivo Black','Inter',sans-serif; text-transform:uppercase;
+    font-size:clamp(15px,4.4vw,22px); letter-spacing:.5em; color:#ffe9c4;
+    display:block; margin-bottom:-1vw; position:relative; z-index:2; text-indent:.5em;
+  }
+  #numeral {
+    font-family:'Archivo Black','Inter',sans-serif;
+    font-size:clamp(150px,52vw,250px); line-height:.85; display:block;
+    background:linear-gradient(170deg,#ffd98a 10%,#f6a14e 52%,#e2574c 95%);
+    -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter: drop-shadow(0 10px 36px rgba(240,140,58,.2));
+  }
+  .hero .swirl {
+    font-family:'Fraunces',serif; font-style:italic; font-weight:600;
+    font-size:clamp(19px,5.6vw,28px); color:#ffd98a;
+    display:inline-block; transform:rotate(-4deg);
+    margin-top:calc(-1 * clamp(18px,6vw,30px)); position:relative; z-index:2;
+    text-shadow:0 4px 22px rgba(22,11,40,.85);
+  }
+
+  /* billet-kortet */
+  .ticket {
+    position:relative; width:100%; max-width:420px;
+    margin:30px 0 6px;
+    background:rgba(26,12,38,.55); backdrop-filter:blur(10px);
+    border:1.5px solid rgba(246,198,107,.45); border-radius:18px;
+    padding:20px 22px 18px;
+    box-shadow:0 18px 50px rgba(10,4,18,.45);
+  }
+  .ticket .row { display:flex; gap:12px; }
+  .ticket .cell { flex:1; padding:2px 4px 12px; }
+  .ticket .cell + .cell { border-left:1px dashed rgba(246,198,107,.35); }
+  .ticket .lbl {
+    font-size:10px; letter-spacing:.3em; text-transform:uppercase;
+    color:#f6c66b; opacity:.85; margin-bottom:5px;
+  }
+  .ticket .val {
+    font-family:'Archivo Black','Inter',sans-serif; text-transform:uppercase;
+    font-size:clamp(15px,4.2vw,19px); color:#fff6e8; line-height:1.15;
+  }
+  .ticket .sep { border-top:1px dashed rgba(246,198,107,.35); margin:2px 0 12px; position:relative; }
+  .ticket .sep::before, .ticket .sep::after {
+    content:''; position:absolute; top:-9px; width:18px; height:18px; border-radius:50%;
+    background:#3a1843; border:1.5px solid rgba(246,198,107,.45);
+  }
+  .ticket .sep::before { left:-32px; }
+  .ticket .sep::after { right:-32px; }
+  .ticket .sted .val { font-size:clamp(16px,4.6vw,21px); }
+  .ticket .sub { font-size:12px; color:#f3d9b8; margin-top:4px; letter-spacing:.08em; }
+
+  #stamp {
+    position:absolute; top:-16px; right:-6px; transform:rotate(4deg);
+    font-family:'Archivo Black','Inter',sans-serif; text-transform:uppercase;
+    font-size:clamp(11px,3.2vw,13px); letter-spacing:.24em; color:#ffd98a;
+    background:rgba(26,12,38,.92);
+    border:1.5px solid rgba(246,198,107,.75);
+    padding:8px 16px; border-radius:999px;
+    box-shadow:0 6px 20px rgba(10,4,18,.4);
+  }
+
+  .detail {
+    font-size:clamp(14px,3.8vw,16px); line-height:1.7; max-width:440px;
+    color:#fff3e0; margin:20px 0 28px;
+  }
+  .detail strong { color:#ffd98a; }
+  .detail em { font-family:'Fraunces',serif; font-style:italic; color:#ffd98a; font-size:1.06em; }
+
+  .actions { display:flex; flex-wrap:wrap; gap:14px; justify-content:center; }
+  .btn {
+    font:600 clamp(14px,3.8vw,16px) 'Inter',sans-serif;
+    padding:15px 30px; border-radius:999px; border:none; cursor:pointer; text-decoration:none;
+    transition: transform .15s ease;
+  }
+  .btn:active { transform:scale(.94); }
+  .btn-rsvp { color:#2c1240; background:linear-gradient(115deg,#ffd98a,#f08c3a); box-shadow:0 8px 28px rgba(240,140,58,.5); }
+  .btn-cal { color:#ffd98a; background:rgba(20,8,30,.35); border:2px solid rgba(246,198,107,.6); }
+  #rsvpMsg { margin-top:20px; font-size:clamp(14px,3.8vw,16px); color:#ffd98a; font-weight:600; opacity:0; transition:opacity .5s ease; min-height:1.5em; max-width:420px; }
+  #rsvpMsg.on { opacity:1; }
+
+  .thump { animation: thump .3s cubic-bezier(.3,1.7,.4,1); }
+  @keyframes thump { 0%{transform:scale(1)} 35%{transform:scale(1.035)} 100%{transform:scale(1)} }
+  #stamp.thump { animation: stampthump .3s cubic-bezier(.3,1.7,.4,1); }
+  @keyframes stampthump { 0%{transform:rotate(4deg) scale(1)} 35%{transform:rotate(4deg) scale(1.07)} 100%{transform:rotate(4deg) scale(1)} }
+</style>
+</head>
+<body>
+
+<div id="sun"></div>
+<svg id="trees" viewBox="0 0 1200 160" preserveAspectRatio="none" xmlns="http://www.w3.org/2000/svg">
+  <path d="M0,160 L0,120 Q30,116 50,96 Q66,80 84,92 Q104,64 132,78 Q150,50 178,68 Q198,40 226,62 Q250,84 270,92 Q300,98 320,110 Q360,70 400,86 Q420,56 452,74 Q484,40 516,66 Q540,86 568,94 Q600,100 640,108 Q670,72 706,84 Q730,52 762,70 Q794,44 826,64 Q850,84 880,94 Q920,102 950,112 Q980,82 1014,90 Q1040,62 1072,76 Q1104,52 1130,74 Q1156,96 1200,108 L1200,160 Z"
+        fill="#1a0c26"/>
+</svg>
+<div id="vignette"></div>
+<div id="grain"></div>
+<canvas id="confetti"></canvas>
+<button id="mute">Lyd: til</button>
+
+<!-- INTRO + RYTMESPIL -->
+<div id="intro">
+  <div id="tagline">En invitation, du skal slå dig ind i&hellip;</div>
+
+  <div id="drumZone">
+    <svg id="orbit" viewBox="0 0 300 300" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <path id="circ" d="M150,150 m-128,0 a128,128 0 1,1 256,0 a128,128 0 1,1 -256,0"/>
+      </defs>
+      <text><textPath href="#circ">Sommerdans &middot; F&aelig;lledparken &middot; 16. juli &middot; Sommerdans &middot; F&aelig;lledparken &middot; 16. juli &middot;&nbsp;</textPath></text>
+    </svg>
+    <div id="beatRing"></div>
+    <svg id="drumSvg" viewBox="0 0 240 310" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="gHead" cx="42%" cy="36%" r="75%">
+          <stop offset="0%" stop-color="#fff8ea"/>
+          <stop offset="55%" stop-color="#f0d6ac"/>
+          <stop offset="100%" stop-color="#d6af7c"/>
+        </radialGradient>
+        <linearGradient id="gWood" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" stop-color="#5e3118"/>
+          <stop offset="28%" stop-color="#a05c2e"/>
+          <stop offset="50%" stop-color="#c1763c"/>
+          <stop offset="72%" stop-color="#8a4c24"/>
+          <stop offset="100%" stop-color="#4e2812"/>
+        </linearGradient>
+        <linearGradient id="gFoot" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#8a4c24"/>
+          <stop offset="100%" stop-color="#3f1f0c"/>
+        </linearGradient>
+        <filter id="soft"><feGaussianBlur stdDeviation="6"/></filter>
+      </defs>
+      <ellipse cx="120" cy="295" rx="76" ry="11" fill="#000" opacity=".38" filter="url(#soft)"/>
+      <path d="M42,66 C42,112 72,136 84,160 C92,176 92,188 88,200 C70,212 60,236 60,258 C60,284 86,296 120,296 C154,296 180,284 180,258 C180,236 170,212 152,200 C148,188 148,176 156,160 C168,136 198,112 198,66 Z" fill="url(#gWood)"/>
+      <path d="M60,82 C64,116 84,138 93,160" fill="none" stroke="#eeb073" stroke-width="7" stroke-linecap="round" opacity=".4"/>
+      <path d="M74,224 C70,236 70,248 74,262" fill="none" stroke="#eeb073" stroke-width="6" stroke-linecap="round" opacity=".3"/>
+      <path d="M66,216 L174,216 L181,244 L59,244 Z" fill="#241026"/>
+      <g>
+        <path d="M70,242 L79,220 L88,242 Z" fill="#f6c66b"/>
+        <path d="M88,220 L97,242 L106,220 Z" fill="#e2574c"/>
+        <path d="M106,242 L115,220 L124,242 Z" fill="#f6c66b"/>
+        <path d="M124,220 L133,242 L142,220 Z" fill="#7fb285"/>
+        <path d="M142,242 L151,220 L160,242 Z" fill="#f6c66b"/>
+        <path d="M160,220 L169,242 L176,238 L171,220 Z" fill="#e2574c"/>
+      </g>
+      <path d="M66,216 L174,216" stroke="#f6c66b" stroke-width="2.5" opacity=".9"/>
+      <path d="M60,245 L181,245" stroke="#f6c66b" stroke-width="2.5" opacity=".9"/>
+      <ellipse cx="120" cy="288" rx="60" ry="11" fill="url(#gFoot)"/>
+      <ellipse cx="120" cy="290" rx="44" ry="7" fill="#2c1408"/>
+      <ellipse cx="120" cy="88" rx="69" ry="13" fill="none" stroke="#f3c662" stroke-width="5"/>
+      <ellipse cx="120" cy="152" rx="35" ry="8" fill="none" stroke="#f3c662" stroke-width="4"/>
+      <path d="M58,92 L94,149" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M82,98 L104,153" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M104,101 L114,155" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M136,101 L126,155" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M158,98 L136,153" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M182,92 L146,149" stroke="#f3c662" stroke-width="3.5" stroke-linecap="round"/>
+      <path d="M88,140 L98,128 L108,140 L118,128 L128,140 L138,128 L148,140" fill="none" stroke="#f3c662" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+      <ellipse cx="120" cy="58" rx="88" ry="30" fill="#6e3a18"/>
+      <ellipse cx="120" cy="55" rx="84" ry="27" fill="url(#gHead)"/>
+      <ellipse cx="120" cy="55" rx="84" ry="27" fill="none" stroke="#d9a04e" stroke-width="3"/>
+      <ellipse cx="120" cy="55" rx="62" ry="19" fill="none" stroke="#c89a66" stroke-width="1.5" opacity=".55"/>
+      <ellipse cx="102" cy="46" rx="44" ry="11" fill="#fff" opacity=".3"/>
+    </svg>
+  </div>
+
+  <div id="instruktion"><span class="start">Tryk på trommen for at vække beatet</span></div>
+  <div id="dots"><span></span><span></span><span></span><span></span></div>
+  <div id="gameMsg"></div>
+</div>
+
+<!-- INVITATIONEN -->
+<div id="invite">
+ <div class="inner">
+  <div class="line kicker" style="animation-delay:.15s">Du er inviteret</div>
+
+  <div class="line hero" style="animation-delay:.35s">
+    <span class="over">Jeg fylder</span>
+    <span id="numeral">37</span>
+    <span class="swirl">&mdash; og det danser vi ind</span>
+  </div>
+
+  <div class="line ticket" style="animation-delay:.7s">
+    <div id="stamp">Tema: Afro</div>
+    <div class="row">
+      <div class="cell">
+        <div class="lbl">Dato</div>
+        <div class="val">Torsdag<br>16. juli</div>
+      </div>
+      <div class="cell">
+        <div class="lbl">Vi danser kl.</div>
+        <div class="val">19.00</div>
+      </div>
+    </div>
+    <div class="sep"></div>
+    <div class="sted">
+      <div class="lbl">Sted</div>
+      <div class="val">Fælledparken &middot; Dansepladsen</div>
+      <div class="sub">København Ø &mdash; under åben himmel</div>
+    </div>
+  </div>
+
+  <p class="line detail" style="animation-delay:.95s">
+    Vi danser med til sommerdans, når trommerne starter.
+    Bagefter er der <strong>kolde drinks og snacks</strong> i græsset, mens solen går ned.
+    Book babysitteren, find danseskoene frem &mdash; <em>denne aften er vores.</em>
+  </p>
+
+  <div class="line actions" style="animation-delay:1.15s">
+    <button class="btn btn-rsvp" id="rsvpBtn">Jeg danser med!</button>
+    <a class="btn btn-cal" target="_blank" rel="noopener"
+       href="https://calendar.google.com/calendar/render?action=TEMPLATE&text=F%C3%B8dselsdag%20%2B%20Sommerdans%20i%20F%C3%A6lledparken&dates=20260716T190000/20260716T220000&ctz=Europe/Copenhagen&location=F%C3%A6lledparken%2C%20Dansepladsen%2C%20K%C3%B8benhavn&details=Tema%3A%20Afro.%20Vi%20danser%20kl.%2019%20%E2%80%93%20bagefter%20kolde%20drinks%20og%20snacks.">
+      Tilføj til kalender
+    </a>
+  </div>
+  <div id="rsvpMsg"></div>
+ </div>
+</div>
+
+<script>
+/* ============ ildfluer ============ */
+for (let i=0;i<6;i++){
+  const f=document.createElement('div'); f.className='fly';
+  f.style.left=(5+Math.random()*90)+'vw';
+  f.style.top=(35+Math.random()*55)+'vh';
+  f.style.animationDelay=(-Math.random()*9)+'s, '+(-Math.random()*3.4)+'s';
+  f.style.animationDuration=(7+Math.random()*6)+'s, '+(2.6+Math.random()*2)+'s';
+  document.body.appendChild(f);
+}
+
+/* ============ konfetti ============ */
+const cv=document.getElementById('confetti'), cx=cv.getContext('2d');
+let P=[];
+function resize(){ cv.width=innerWidth; cv.height=innerHeight; }
+addEventListener('resize',resize); resize();
+const COLORS=['#ffd98a','#f08c3a','#e2574c','#7fb285','#fff3e0','#b06ab3'];
+function burst(x,y,n){
+  for(let i=0;i<n;i++){
+    const a=Math.random()*Math.PI*2, v=4+Math.random()*11;
+    P.push({x,y,vx:Math.cos(a)*v,vy:Math.sin(a)*v-4,w:4+Math.random()*5,h:6+Math.random()*7,
+      r:Math.random()*Math.PI,vr:(Math.random()-.5)*.3,
+      c:COLORS[(Math.random()*COLORS.length)|0],life:1,decay:.006+Math.random()*.008});
+  }
+}
+(function loop(){
+  cx.clearRect(0,0,cv.width,cv.height);
+  P=P.filter(p=>p.life>0);
+  for(const p of P){
+    p.vy+=.18; p.vx*=.985; p.x+=p.vx; p.y+=p.vy; p.r+=p.vr; p.life-=p.decay;
+    cx.save(); cx.translate(p.x,p.y); cx.rotate(p.r);
+    cx.globalAlpha=Math.max(p.life,0); cx.fillStyle=p.c;
+    cx.fillRect(-p.w/2,-p.h/2,p.w,p.h); cx.restore();
+  }
+  requestAnimationFrame(loop);
+})();
+
+/* ============ lydmotor (Web Audio — alt genereres live) ============ */
+const BPM=100, SPB=60/BPM, TOL=0.165;
+let actx=null, master=null, started=false, unlocked=false;
+let nextBeat=0, beatIdx=0, hits=0, lastTap=-9;
+const scheduled=[];
+
+function initAudio(){
+  actx=new (window.AudioContext||window.webkitAudioContext)();
+  if(actx.state==='suspended') actx.resume();
+  master=actx.createGain(); master.gain.value=1; master.connect(actx.destination);
+  nextBeat=actx.currentTime+0.25;
+  setInterval(()=>{
+    while(nextBeat < actx.currentTime+0.25){
+      playBeat(nextBeat,beatIdx);
+      scheduled.push(nextBeat); if(scheduled.length>12) scheduled.shift();
+      schedulePulse(nextBeat);
+      nextBeat+=SPB; beatIdx++;
+    }
+  },40);
+}
+function bass(t,accent){
+  const o=actx.createOscillator(),g=actx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(165,t);
+  o.frequency.exponentialRampToValueAtTime(46,t+0.28);
+  g.gain.setValueAtTime(accent?0.95:0.65,t);
+  g.gain.exponentialRampToValueAtTime(.001,t+0.33);
+  o.connect(g).connect(master); o.start(t); o.stop(t+0.36);
+}
+function noiseBuf(dur){
+  const len=actx.sampleRate*dur, b=actx.createBuffer(1,len,actx.sampleRate), d=b.getChannelData(0);
+  for(let i=0;i<len;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2);
+  return b;
+}
+function shaker(t){
+  const n=actx.createBufferSource(), f=actx.createBiquadFilter(), g=actx.createGain();
+  n.buffer=noiseBuf(0.05); f.type='highpass'; f.frequency.value=6500;
+  g.gain.setValueAtTime(.10,t); g.gain.exponentialRampToValueAtTime(.001,t+0.05);
+  n.connect(f).connect(g).connect(master); n.start(t);
+}
+function conga(t,hi){
+  const o=actx.createOscillator(),g=actx.createGain();
+  o.type='sine'; o.frequency.setValueAtTime(hi?330:230,t);
+  o.frequency.exponentialRampToValueAtTime(hi?190:130,t+0.1);
+  g.gain.setValueAtTime(.4,t); g.gain.exponentialRampToValueAtTime(.001,t+0.16);
+  o.connect(g).connect(master); o.start(t); o.stop(t+0.18);
+  const n=actx.createBufferSource(), f=actx.createBiquadFilter(), ng=actx.createGain();
+  n.buffer=noiseBuf(0.04); f.type='bandpass'; f.frequency.value=2200; f.Q.value=1.2;
+  ng.gain.setValueAtTime(.18,t); ng.gain.exponentialRampToValueAtTime(.001,t+0.04);
+  n.connect(f).connect(ng).connect(master); n.start(t);
+}
+function slapNow(){ conga(actx.currentTime,true); }
+function playBeat(t,i){
+  bass(t, i%4===0);
+  shaker(t+SPB/2);
+  if(i%4===1||i%4===3) conga(t,false);
+  if(unlocked){
+    if(i%4===2) conga(t,true);
+    if(i%8===7){ conga(t+SPB*0.25,true); conga(t+SPB*0.5,false); }
+  }
+}
+
+/* ============ beat-visuals ============ */
+const beatRing=document.getElementById('beatRing');
+const numeral=document.getElementById('numeral');
+const stamp=document.getElementById('stamp');
+function retrig(el,cls){ el.classList.remove(cls); void el.offsetWidth; el.classList.add(cls); }
+function schedulePulse(t){
+  const d=Math.max(0,(t-actx.currentTime)*1000);
+  setTimeout(()=>{
+    if(!unlocked) retrig(beatRing,'flash');
+    else { retrig(numeral,'thump'); retrig(stamp,'thump'); }
+  },d);
+}
+
+/* ============ rytmespillet ============ */
+const intro=document.getElementById('intro');
+const invite=document.getElementById('invite');
+const drumZone=document.getElementById('drumZone');
+const instruktion=document.getElementById('instruktion');
+const dots=document.getElementById('dots');
+const dotEls=dots.querySelectorAll('span');
+const gameMsg=document.getElementById('gameMsg');
+const muteBtn=document.getElementById('mute');
+const PRAISE=['Sådan!','Du har det!','Fed rytme!','Én mere…'];
+
+drumZone.addEventListener('click',()=>{
+  if(!started){
+    started=true; initAudio();
+    muteBtn.style.display='block';
+    instruktion.innerHTML='Slå trommen <strong>i takt med beatet</strong> &mdash; 4 slag åbner festen';
+    dots.style.display='flex';
+    return;
+  }
+  if(actx.state==='suspended') actx.resume();
+  if(unlocked){ slapNow(); return; }
+
+  const t=actx.currentTime;
+  if(t-lastTap<0.24){ return; }
+  lastTap=t;
+
+  let best=Infinity;
+  for(const b of scheduled.concat([nextBeat])) best=Math.min(best,Math.abs(t-b));
+
+  if(best<=TOL){
+    hits++; slapNow();
+    retrig(drumZone,'hit'); setTimeout(()=>drumZone.classList.remove('hit'),150);
+    dotEls[Math.min(hits,4)-1].classList.add('lit');
+    if(navigator.vibrate) navigator.vibrate(40);
+    if(hits>=4){ unlock(); }
+    else gameMsg.textContent=PRAISE[(hits-1)%PRAISE.length];
+  } else {
+    retrig(drumZone,'miss'); setTimeout(()=>drumZone.classList.remove('miss'),420);
+    gameMsg.textContent='Lige ved siden af … mærk beatet';
+  }
+});
+
+function unlock(){
+  unlocked=true;
+  gameMsg.textContent='DU ÅBNEDE FESTEN!';
+  const t=actx.currentTime;
+  conga(t+0.05,true); conga(t+0.2,false); conga(t+0.35,true); bass(t+0.5,true);
+  const r=drumZone.getBoundingClientRect();
+  burst(r.left+r.width/2, r.top+r.height/2, 140);
+  if(navigator.vibrate) navigator.vibrate([70,40,70,40,120]);
+  setTimeout(()=>{
+    intro.classList.add('gone');
+    setTimeout(()=>{ intro.style.display='none'; invite.classList.add('show'); },480);
+  },550);
+}
+
+/* ============ RSVP & lyd ============ */
+const rsvpBtn=document.getElementById('rsvpBtn');
+const rsvpMsg=document.getElementById('rsvpMsg');
+rsvpBtn.addEventListener('click',()=>{
+  slapNow(); setTimeout(slapNow,140);
+  burst(innerWidth/2, innerHeight/2, 160);
+  rsvpMsg.textContent='SÅDAN! Vi ses på dansegulvet — send mig en besked, så jeg har styr på drinks og snacks.';
+  rsvpMsg.classList.add('on');
+  if(navigator.vibrate) navigator.vibrate([60,40,60]);
+});
+muteBtn.addEventListener('click',()=>{
+  const on=master.gain.value>0;
+  master.gain.value=on?0:1;
+  muteBtn.textContent=on?'Lyd: fra':'Lyd: til';
+});
+</script>
+</body>
+</html>
